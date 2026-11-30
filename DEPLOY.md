@@ -1,5 +1,7 @@
 # Deploying Avalon to Coolify (Raspberry Pi)
 
+> **Superseded (2026-11-30):** Coolify is gone; Avalon now runs on the Pi's k3s cluster via Argo CD. See [deploy/README.md](deploy/README.md). This runbook is kept for history.
+
 Runbook for deploying the whole stack (game + email + auth + mongo) to the
 8GB Raspberry Pi running Coolify. Everything builds natively on the Pi — no
 registry, no CI publish step, no secrets in git.

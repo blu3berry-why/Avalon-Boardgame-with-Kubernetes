@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - 10-mongo.yaml
+  - 20-apps.yaml
+images:
+  # every newTag is rewritten by .github/workflows/deploy-pi.yml on push to main
+  - name: ghcr.io/blu3berry-why/avalon-game
+    newTag: main
+  - name: ghcr.io/blu3berry-why/avalon-email
+    newTag: main
+  - name: ghcr.io/blu3berry-why/avalon-forwardauth
+    newTag: main

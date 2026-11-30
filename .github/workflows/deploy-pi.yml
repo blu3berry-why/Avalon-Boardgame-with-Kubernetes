@@ -1,0 +1,80 @@
+name: Deploy to the Pi
+
+# Builds the three images natively on GitHub's arm64 runners (free for public
+# repos), pushes them to GHCR, and points deploy/k8s at them. Argo CD on the Pi
+# watches deploy/k8s on main, so the tag bump is the deploy. See deploy/README.md.
+on:
+  push:
+    branches: [main]
+    paths:
+      - avalon-spring             # the submodule pointer
+      - EmailHandlerAvalon/**
+      - ForwardAuth/**
+      - .github/workflows/deploy-pi.yml
+  pull_request:   # build only, no push and no tag bump
+    paths:
+      - avalon-spring
+      - EmailHandlerAvalon/**
+      - ForwardAuth/**
+      - .github/workflows/deploy-pi.yml
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-pi-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: write   # to commit the new image tag
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        include:
+          - { name: game, context: avalon-spring, file: avalon-spring/DOCKERFILE }
+          - { name: email, context: EmailHandlerAvalon, file: EmailHandlerAvalon/Dockerfile }
+          - { name: forwardauth, context: ForwardAuth, file: ForwardAuth/Dockerfile }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: ${{ github.event_name != 'pull_request' }}
+          platforms: linux/arm64
+          tags: |
+            ghcr.io/blu3berry-why/avalon-${{ matrix.name }}:sha-${{ github.sha }}
+            ghcr.io/blu3berry-why/avalon-${{ matrix.name }}:main
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  bump:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Point deploy/k8s at the new images
+        run: |
+          sed -i "s/^    newTag: .*/    newTag: sha-$GITHUB_SHA/" deploy/k8s/kustomization.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "deploy: sha-${GITHUB_SHA::7} [skip ci]"
+          for i in 1 2 3; do git pull --rebase -q && git push && exit 0; sleep 5; done
+          exit 1
