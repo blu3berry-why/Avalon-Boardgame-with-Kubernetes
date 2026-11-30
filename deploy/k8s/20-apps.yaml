@@ -1,0 +1,132 @@
+---
+# Game REST API (avalon-spring submodule). Public: the Cloudflare Tunnel
+# (infra repo, clusters/pi/cloudflared) maps avalon.blu3berry.com →
+# http://game.avalon.svc.cluster.local
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: game
+  namespace: avalon
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: game }
+  template:
+    metadata:
+      labels: { app: game }
+    spec:
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: game
+          image: ghcr.io/blu3berry-why/avalon-game   # tag set in kustomization.yaml
+          ports:
+            - { name: http, containerPort: 8080 }
+          env:
+            # Host only: application.properties sets port 27017 and database Archimedes.
+            - { name: SPRING_DATA_MONGODB_HOST, value: mongo }
+            - { name: JAVA_TOOL_OPTIONS, value: "-XX:MaxRAMPercentage=75" }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 768Mi }
+          startupProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: game
+  namespace: avalon
+spec:
+  selector: { app: game }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+# Password-reset emails (Django). Internal unless a tunnel hostname is added.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: email
+  namespace: avalon
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: email }
+  template:
+    metadata:
+      labels: { app: email }
+    spec:
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: email
+          image: ghcr.io/blu3berry-why/avalon-email
+          ports:
+            - { name: http, containerPort: 8000 }
+          env:
+            - { name: CONNECTION_STRING, value: "mongodb://mongo:27017" }
+            - { name: KTOR_APP, value: "http://game/" }
+            - { name: DEBUG, value: "0" }
+            - { name: ALLOWED_HOST, value: "*" }
+            - { name: EMAIL_ADDRESS, value: avalon.f.pass@gmail.com }
+            - name: SECRET_KEY   # created by hand, see deploy/README.md
+              valueFrom:
+                secretKeyRef: { name: avalon, key: email-secret-key }
+            - name: APP_PASSWORD_EMAIL   # Gmail app password; empty = reset emails are not sent
+              valueFrom:
+                secretKeyRef: { name: avalon, key: app-password-email, optional: true }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: email
+  namespace: avalon
+spec:
+  selector: { app: email }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+# JWT auth check (Flask). Internal only.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forwardauth
+  namespace: avalon
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: forwardauth }
+  template:
+    metadata:
+      labels: { app: forwardauth }
+    spec:
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: forwardauth
+          image: ghcr.io/blu3berry-why/avalon-forwardauth
+          ports:
+            - { name: http, containerPort: 5000 }
+          env:
+            - { name: CONNECTION_STRING, value: "mongodb://mongo:27017" }
+          resources:
+            requests: { cpu: 20m, memory: 48Mi }
+            limits: { memory: 192Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: forwardauth
+  namespace: avalon
+spec:
+  selector: { app: forwardauth }
+  ports:
+    - { name: http, port: 5000, targetPort: http }
