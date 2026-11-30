@@ -68,7 +68,11 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
+      # The ruleset on main requires PRs; deploy keys are its only bypass, so the
+      # bump pushes with the write deploy key in secrets.DEPLOY_KEY.
       - uses: actions/checkout@v4
+        with:
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
 
       - name: Point deploy/k8s at the new images
         run: |

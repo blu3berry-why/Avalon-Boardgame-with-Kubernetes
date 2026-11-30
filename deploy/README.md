@@ -13,6 +13,8 @@ Cloudflare Tunnel → avalon.blu3berry.com → Service game → pod :8080
 ```
 
 Pull requests build the images without pushing them.
+The tag bump pushes with a write deploy key (`DEPLOY_KEY` secret), the only bypass of
+the "Cant push to main directly" ruleset.
 **Rollback = `git revert` the `deploy:` commit.**
 
 | File | What |
