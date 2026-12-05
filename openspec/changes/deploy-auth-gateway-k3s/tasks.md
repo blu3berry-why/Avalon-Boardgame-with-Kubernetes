@@ -13,7 +13,7 @@
 
 ## 3. CI
 
-- [ ] 3.1 Add a `test-forwardauth` pytest job to `deploy-pi.yml` that `build` needs, and verify the workflow parses as YAML and the forwardauth build matrix entry and `newTag` sed still cover the forwardauth image
+- [x] 3.1 Add a `test-forwardauth` pytest job to `deploy-pi.yml` that `build` needs, and verify the workflow parses as YAML and the forwardauth build matrix entry and `newTag` sed still cover the forwardauth image
 
 ## 4. Docs and smoke test
 
