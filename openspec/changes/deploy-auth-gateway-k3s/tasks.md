@@ -2,8 +2,8 @@
 
 ## 1. ForwardAuth
 
-- [ ] 1.1 Cherry-pick `0499d6b` from `feat/add-auth-gateway` (app.py, tests, requirements-dev.txt, .gitignore; drop its `add-auth-gateway/tasks.md` hunk) and verify `python -m pytest ForwardAuth/tests` passes
-- [ ] 1.2 Write the standard `exp` claim next to `expire` in `/login`, add a test that both lie ~24 h ahead and that an expired `exp` is rejected, and verify pytest passes
+- [x] 1.1 Cherry-pick `0499d6b` from `feat/add-auth-gateway` (app.py, tests, requirements-dev.txt, .gitignore; drop its `add-auth-gateway/tasks.md` hunk) and verify `python -m pytest ForwardAuth/tests` passes
+- [x] 1.2 Write the standard `exp` claim next to `expire` in `/login`, add a test that both lie ~24 h ahead and that an expired `exp` is rejected, and verify pytest passes
 
 ## 2. Manifests
 
