@@ -17,9 +17,9 @@
 
 ## 4. Docs and smoke test
 
-- [ ] 4.1 Update `deploy/README.md` (flow diagram, routing, files table, `jwt-secret` key and how to create it, Traefik prerequisite) and verify every file it names exists
-- [ ] 4.2 Add the owner-only "Cut the tunnel over to Traefik" steps (and rollback) to `DEPLOY.md` and verify the in-cluster Service URLs it names match the manifests
-- [ ] 4.3 Port `tests/gateway_smoke.sh` from `feat/add-auth-gateway` with an optional `HOST_HEADER` for hitting Traefik by IP, and verify `bash -n` passes
+- [x] 4.1 Update `deploy/README.md` (flow diagram, routing, files table, `jwt-secret` key and how to create it, Traefik prerequisite) and verify every file it names exists
+- [x] 4.2 Add the owner-only "Cut the tunnel over to Traefik" steps (and rollback) to `DEPLOY.md` and verify the in-cluster Service URLs it names match the manifests
+- [x] 4.3 Port `tests/gateway_smoke.sh` from `feat/add-auth-gateway` with an optional `HOST_HEADER` for hitting Traefik by IP, and verify `bash -n` passes
 
 ## 5. Gate
 

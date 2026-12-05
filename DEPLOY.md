@@ -1,6 +1,50 @@
 # Deploying Avalon to Coolify (Raspberry Pi)
 
-> **Superseded (2026-11-30):** Coolify is gone; Avalon now runs on the Pi's k3s cluster via Argo CD. See [deploy/README.md](deploy/README.md). This runbook is kept for history.
+> **Superseded (2026-11-30):** Coolify is gone; Avalon now runs on the Pi's k3s cluster via Argo CD. See [deploy/README.md](deploy/README.md). This runbook is kept for history, except for the k3s section right below.
+
+## Cut the tunnel over to Traefik
+
+Owner-only, once, for the `deploy-auth-gateway-k3s` change. Until this is done
+the tunnel still maps `avalon.blu3berry.com` straight to the `game` Service, so
+`/login` 404s and the identity header can be forged.
+
+**Before** (in this order):
+
+1. Traefik with its CRDs runs on the Pi (k3s is installed with
+   `--disable traefik` today; install it in the infra repo). Note its Service:
+   the bundled k3s one is `traefik` in `kube-system`, port 80 = entry point `web`.
+   Below, `TRAEFIK=traefik.kube-system.svc.cluster.local` — change it if yours
+   lives elsewhere.
+2. `jwt-secret` is in the `avalon` Secret ([deploy/README.md → Secrets](deploy/README.md#secrets-created-by-hand-never-in-git)).
+3. The change is merged and Argo CD shows `avalon` Synced/Healthy, with the
+   `avalon` IngressRoute present:
+   `sudo k3s kubectl -n avalon get ingressroute,middleware`
+
+**Check Traefik in-cluster before touching Cloudflare** (expect `200`, then `401`):
+
+```bash
+TRAEFIK=traefik.kube-system.svc.cluster.local
+sudo k3s kubectl -n avalon run gw-check --rm -i --restart=Never --image=curlimages/curl -- \
+  sh -c "curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: avalon.blu3berry.com' http://$TRAEFIK/ ;
+         curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: avalon.blu3berry.com' -X POST http://$TRAEFIK/lobby/create"
+```
+
+**Cut over:**
+
+1. Cloudflare dashboard → **Zero Trust → Networks → Tunnels** → the Pi's tunnel
+   → **Public Hostnames**.
+2. Edit `avalon.blu3berry.com`. Change only the service:
+   - Type: **HTTP**
+   - URL: `traefik.kube-system.svc.cluster.local:80` (was `game.avalon.svc.cluster.local`)
+   - Leave **HTTP Host Header** empty: cloudflared then forwards
+     `Host: avalon.blu3berry.com`, which the IngressRoute matches on.
+3. Save. It takes effect within seconds; no pod restarts.
+4. Verify from anywhere: `tests/gateway_smoke.sh https://avalon.blu3berry.com`
+   must print `ALL PASS`.
+
+**Rollback:** set the hostname's URL back to `game.avalon.svc.cluster.local`
+and save. Login breaks again (as before the change), the game keeps working.
+`git revert` the merge only if forwardauth itself misbehaves; `jwt-secret` can stay.
 
 Runbook for deploying the whole stack (game + email + auth + mongo) to the
 8GB Raspberry Pi running Coolify. Everything builds natively on the Pi — no
