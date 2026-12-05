@@ -23,7 +23,7 @@
 
 ## 5. Gate
 
-- [ ] 5.1 Run the full gate: ForwardAuth pytest, `kubectl kustomize deploy/k8s`, and `cd avalon-spring && ./gradlew test` (tasks actually executed, not cached), and record results
+- [x] 5.1 Run the full gate: ForwardAuth pytest, `kubectl kustomize deploy/k8s`, and `cd avalon-spring && ./gradlew test` (tasks actually executed, not cached), and record results
 
 ## Workflow follow-up
 
