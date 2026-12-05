@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - 10-mongo.yaml
   - 20-apps.yaml
+  - 30-gateway.yaml
 images:
   # every newTag is rewritten by .github/workflows/deploy-pi.yml on push to main
   - name: ghcr.io/blu3berry-why/avalon-game
