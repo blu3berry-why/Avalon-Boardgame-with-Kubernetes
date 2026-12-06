@@ -37,6 +37,20 @@ def json_message(message, status):
     return Response(json.dumps({"message": message}), status=status, mimetype="application/json")
 
 
+def read_credentials():
+    """The JSON body's username and password, or None when either is missing or not a non-empty string."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return None
+    username, password = data.get("username"), data.get("password")
+    if not isinstance(username, str) or not isinstance(password, str) or not username or not password:
+        return None
+    return data, username, password
+
+
+BAD_CREDENTIALS = "username and password are required"
+
+
 @app.route('/')
 def hello():
     return "im running :)"
@@ -65,9 +79,10 @@ def auth():
 
 @app.route('/login', methods=["POST"])
 def login():
-    request_data = request.get_json()
-    username = request_data["username"]
-    password = request_data["password"]
+    credentials = read_credentials()
+    if credentials is None:
+        return json_message(BAD_CREDENTIALS, 400)
+    _, username, password = credentials
     user = get_user(username)
     if user is None:
         return json_message("No User found with this username!", 404)
@@ -87,9 +102,10 @@ def login():
 
 @app.route('/register', methods=["POST"])
 def register():
-    request_data = request.get_json()
-    username = request_data["username"]
-    password = request_data["password"]
+    credentials = read_credentials()
+    if credentials is None:
+        return json_message(BAD_CREDENTIALS, 400)
+    request_data, username, password = credentials
     email = request_data.get("email")
     friends = request_data.get("friends")
 

@@ -128,3 +128,27 @@ def test_login_token_carries_standard_exp(client):
 def test_expired_standard_exp_is_401(client):
     expired = token({"username": "alice", "expire": time() + 60, "exp": int(time()) - 1})
     assert client.get("/auth", headers=bearer(expired)).status_code == 401
+
+
+# --- malformed credentials ---------------------------------------------------
+
+BAD_BODIES = [
+    {"data": "{}", "content_type": "application/json"},
+    {"data": '{"username": "alice"}', "content_type": "application/json"},
+    {"data": '{"password": "pw"}', "content_type": "application/json"},
+    {"data": '{"username": "", "password": "pw"}', "content_type": "application/json"},
+    {"data": '{"username": 5, "password": "pw"}', "content_type": "application/json"},
+    {"data": '["alice", "pw"]', "content_type": "application/json"},
+    {"data": "not json", "content_type": "application/json"},
+    {"data": "username=alice&password=pw", "content_type": "application/x-www-form-urlencoded"},
+]
+BAD_IDS = ["empty", "no-password", "no-username", "blank-username", "non-string",
+           "array", "invalid-json", "form-encoded"]
+
+
+@pytest.mark.parametrize("route", ["/login", "/register"])
+@pytest.mark.parametrize("body", BAD_BODIES, ids=BAD_IDS)
+def test_malformed_credentials_are_400_json(client, route, body):
+    response = client.post(route, **body)
+    assert response.status_code == 400
+    assert response.is_json and "message" in response.get_json()

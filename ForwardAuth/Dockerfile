@@ -1,5 +1,3 @@
-
-
 FROM python:3.10-slim
 
 WORKDIR /python-docker
@@ -11,6 +9,5 @@ COPY . .
 
 EXPOSE 5000
 
-CMD [ "python3", "-m" , "flask", "run", "--host=0.0.0.0"]
-
-
+# gunicorn instead of Flask's development server; settings in gunicorn.conf.py.
+CMD [ "gunicorn", "--config", "gunicorn.conf.py", "app:app" ]
