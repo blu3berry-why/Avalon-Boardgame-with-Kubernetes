@@ -6,8 +6,8 @@ resources:
 images:
   # every newTag is rewritten by .github/workflows/deploy-pi.yml on push to main
   - name: ghcr.io/blu3berry-why/avalon-game
-    newTag: sha-0ea9fe7abb309313bf2f93d61fc6288443a5d930
+    newTag: sha-3349ce203ec185a4082eb1b0f0188cdc82e90c86
   - name: ghcr.io/blu3berry-why/avalon-email
-    newTag: sha-0ea9fe7abb309313bf2f93d61fc6288443a5d930
+    newTag: sha-3349ce203ec185a4082eb1b0f0188cdc82e90c86
   - name: ghcr.io/blu3berry-why/avalon-forwardauth
-    newTag: sha-0ea9fe7abb309313bf2f93d61fc6288443a5d930
+    newTag: sha-3349ce203ec185a4082eb1b0f0188cdc82e90c86
