@@ -1,7 +1,7 @@
 ---
-# Game REST API (avalon-spring submodule). Public: the Cloudflare Tunnel
-# (infra repo, clusters/pi/cloudflared) maps avalon.blu3berry.com →
-# http://game.avalon.svc.cluster.local
+# Game REST API (avalon-spring submodule). Public only through Traefik
+# (30-gateway.yaml): every route except GET / goes through forwardAuth, which
+# sets the Avalon-Header-Logged-In-User-Username identity header.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -94,7 +94,8 @@ spec:
   ports:
     - { name: http, port: 80, targetPort: http }
 ---
-# JWT auth check (Flask). Internal only.
+# Login, registration and the JWT check Traefik's forwardAuth calls (Flask).
+# Reached only through Traefik (30-gateway.yaml).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -117,6 +118,9 @@ spec:
             - { name: http, containerPort: 5000 }
           env:
             - { name: CONNECTION_STRING, value: "mongodb://mongo:27017" }
+            - name: JWT_SECRET   # token signing key, created by hand, see deploy/README.md
+              valueFrom:
+                secretKeyRef: { name: avalon, key: jwt-secret }
           resources:
             requests: { cpu: 20m, memory: 48Mi }
             limits: { memory: 192Mi }

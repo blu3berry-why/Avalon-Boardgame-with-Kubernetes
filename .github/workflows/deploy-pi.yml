@@ -28,7 +28,21 @@ permissions:
   packages: write
 
 jobs:
+  # The auth contract the gateway relies on (openspec user-auth); a red test
+  # blocks every image, so a broken /auth never reaches the Pi.
+  test-forwardauth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"   # matches ForwardAuth/Dockerfile
+      - run: pip install -r ForwardAuth/requirements-dev.txt
+      - run: python -m pytest ForwardAuth/tests -q
+
   build:
+    needs: test-forwardauth
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     strategy:

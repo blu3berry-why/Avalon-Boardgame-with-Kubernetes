@@ -1,0 +1,66 @@
+---
+# Public entry point (openspec change deploy-auth-gateway-k3s, board #38).
+# Needs Traefik with its CRDs on the cluster; the Cloudflare Tunnel hostname
+# points at Traefik's `web` entry point (plain HTTP, Cloudflare does TLS).
+#
+#   POST /login, /register  -> forwardauth   (no token)
+#   GET  /                  -> game          (no token, health)
+#   everything else         -> game          through forwardAuth
+#
+# A client-supplied identity header is removed on every route; on protected
+# routes forwardAuth then sets it from the token.
+
+# An empty value makes Traefik delete the header.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-identity
+  namespace: avalon
+spec:
+  headers:
+    customRequestHeaders:
+      Avalon-Header-Logged-In-User-Username: ""
+---
+# On 2xx the identity header from /auth replaces the request's; on anything
+# else (401 + JSON) the auth response goes straight back to the client.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: require-auth
+  namespace: avalon
+spec:
+  forwardAuth:
+    address: http://forwardauth.avalon.svc.cluster.local:5000/auth
+    authResponseHeaders:
+      - Avalon-Header-Logged-In-User-Username
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: avalon
+  namespace: avalon
+spec:
+  entryPoints: [web]
+  routes:
+    - match: Host(`avalon.blu3berry.com`) && Method(`POST`) && (Path(`/login`) || Path(`/register`))
+      kind: Rule
+      priority: 100
+      middlewares:
+        - name: strip-identity
+      services:
+        - { name: forwardauth, port: 5000 }
+    - match: Host(`avalon.blu3berry.com`) && Method(`GET`) && Path(`/`)
+      kind: Rule
+      priority: 90
+      middlewares:
+        - name: strip-identity
+      services:
+        - { name: game, port: 80 }
+    - match: Host(`avalon.blu3berry.com`)
+      kind: Rule
+      priority: 1
+      middlewares:
+        - name: strip-identity
+        - name: require-auth
+      services:
+        - { name: game, port: 80 }
