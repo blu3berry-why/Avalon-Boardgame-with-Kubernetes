@@ -152,3 +152,92 @@ def test_malformed_credentials_are_400_json(client, route, body):
     response = client.post(route, **body)
     assert response.status_code == 400
     assert response.is_json and "message" in response.get_json()
+
+
+# --- /guest ------------------------------------------------------------------
+
+def guest(client, nickname):
+    return client.post("/guest", json={"nickname": nickname})
+
+
+@pytest.mark.parametrize("nickname, expected", [
+    ("  Ádám  ", "Ádám"),
+    ("Kőműves Űrsula", "Kőműves Űrsula"),
+    ("a", "a"),
+    ("x" * 20, "x" * 20),
+    ("Player_1-2", "Player_1-2"),
+    ("A\u0301da\u0301m", "Ádám"),  # decomposed accents are NFC-normalised
+], ids=["trimmed-accents", "hungarian-double-acute", "one-char", "twenty-chars",
+        "underscore-dash-digits", "decomposed"])
+def test_guest_valid_nickname(client, forwardauth, nickname, expected):
+    response = guest(client, nickname)
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["guest"] is True
+    name, digits = body["username"].rsplit("#", 1)
+    assert name == expected
+    assert len(digits) == 4 and digits.isdigit()
+    assert forwardauth.db.users.count_documents({}) == 0
+
+
+def test_guest_digits_are_zero_padded(client, forwardauth, monkeypatch):
+    monkeypatch.setattr(forwardauth.secrets, "randbelow", lambda n: 7)
+    assert guest(client, "Bob").get_json()["username"] == "Bob#0007"
+
+
+def test_guest_token_claims(client):
+    body = guest(client, "Ádám").get_json()
+    claims = jwt.decode(body["token"], TEST_SECRET, algorithms=["HS256"])
+    assert claims["username"] == body["username"]
+    assert claims["guest"] is True
+    assert abs(claims["expire"] - (time() + 24 * 60 * 60)) < 60
+    assert abs(claims["exp"] - claims["expire"]) < 1
+
+
+def test_guest_is_not_a_stored_user(client):
+    username = guest(client, "Bob").get_json()["username"]
+    assert login(client, username, "anything").status_code == 404
+
+
+@pytest.mark.parametrize("nickname", [
+    "", "   ", "x" * 21, "bob#1234", "bob.smith", "bob@home", "bob\tsmith", "bob\nsmith",
+    "bob!", "x²", "😀",
+], ids=["empty", "only-spaces", "too-long", "hash", "dot", "at", "tab", "newline",
+        "punctuation", "superscript-digit", "emoji"])
+def test_guest_invalid_nickname_is_400_json(client, nickname):
+    response = guest(client, nickname)
+    assert response.status_code == 400
+    assert response.is_json and "message" in response.get_json()
+
+
+@pytest.mark.parametrize("body", [
+    {"data": "{}", "content_type": "application/json"},
+    {"data": '{"nickname": 5}', "content_type": "application/json"},
+    {"data": '{"nickname": null}', "content_type": "application/json"},
+    {"data": '["bob"]', "content_type": "application/json"},
+    {"data": "not json", "content_type": "application/json"},
+    {"data": "nickname=bob", "content_type": "application/x-www-form-urlencoded"},
+], ids=["missing", "number", "null", "array", "invalid-json", "form-encoded"])
+def test_guest_malformed_body_is_400_json(client, body):
+    response = client.post("/guest", **body)
+    assert response.status_code == 400
+    assert response.is_json and "message" in response.get_json()
+
+
+def test_register_username_with_hash_is_400_json(client, forwardauth):
+    response = register(client, "alice#1234")
+    assert response.status_code == 400
+    assert response.is_json and "message" in response.get_json()
+    assert forwardauth.db.users.count_documents({}) == 0
+
+
+def test_guest_token_passes_auth_with_username_header(client):
+    body = guest(client, "Ádám").get_json()
+    response = client.get("/auth", headers=bearer(body["token"]))
+    assert response.status_code == 200
+    assert response.headers[HEADER] == body["username"]
+
+
+def test_expired_guest_token_is_401(client):
+    expired = token({"username": "Ádám#0042", "guest": True, "expire": time() - 1, "exp": int(time()) - 1})
+    assert client.get("/auth", headers=bearer(expired)).status_code == 401

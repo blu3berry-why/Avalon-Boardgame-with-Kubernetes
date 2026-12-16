@@ -10,10 +10,10 @@ push to main → Actions (ubuntu-24.04-arm, native): build game, email, forwarda
              → commit newTag in deploy/k8s/kustomization.yaml [skip ci]
 Argo CD on the Pi sees main change → syncs deploy/k8s → rollout
 Cloudflare Tunnel → avalon.blu3berry.com → Traefik (IngressRoute avalon)
-  POST /login, /register → forwardauth
-  GET /                  → game
-  everything else        → forwardAuth (/auth) → game, with the caller in
-                           Avalon-Header-Logged-In-User-Username
+  POST /login, /register, /guest → forwardauth
+  GET /                          → game
+  everything else                → forwardAuth (/auth) → game, with the caller in
+                                   Avalon-Header-Logged-In-User-Username
 ```
 
 Traefik strips any client-sent `Avalon-Header-Logged-In-User-Username`, so

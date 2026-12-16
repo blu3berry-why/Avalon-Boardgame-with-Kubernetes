@@ -37,3 +37,11 @@ spec:
           name: forward-auth
           namespace: default
           port: 80 # [9]
+    - kind: Rule
+      match: PathPrefix(`/guest`) #
+      priority: 10
+      services: # [8]
+        - kind: Service
+          name: forward-auth
+          namespace: default
+          port: 80 # [9]
