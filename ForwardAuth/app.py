@@ -1,7 +1,9 @@
 import hashlib
 import json
 import os
+import secrets
 import sys
+import unicodedata
 from hashlib import pbkdf2_hmac
 from time import time
 
@@ -50,6 +52,37 @@ def read_credentials():
 
 BAD_CREDENTIALS = "username and password are required"
 
+GUEST_TAG = "#"  # separates a guest's nickname from its digits; registered names may not contain it
+NICKNAME_MAX_LENGTH = 20
+NICKNAME_SYMBOLS = " _-"
+BAD_NICKNAME = f"nickname must be 1-{NICKNAME_MAX_LENGTH} letters, digits, spaces, _ or -"
+TOKEN_LIFETIME_SECONDS = 60*60*24
+
+
+def issue_token(username, **extra_claims):
+    expire = time() + TOKEN_LIFETIME_SECONDS
+    data = {
+        "username": username,
+        "expire": expire,      # kept for existing clients
+        "exp": int(expire),    # standard claim; PyJWT rejects expired tokens on decode
+        **extra_claims,
+    }
+    return jwt.encode(data, JWT_SECRET, algorithm="HS256")
+
+
+def read_nickname():
+    """The JSON body's nickname, trimmed and NFC-normalised, or None when it is missing or invalid."""
+    data = request.get_json(silent=True)
+    nickname = data.get("nickname") if isinstance(data, dict) else None
+    if not isinstance(nickname, str):
+        return None
+    nickname = unicodedata.normalize("NFC", nickname.strip())
+    if not 1 <= len(nickname) <= NICKNAME_MAX_LENGTH:
+        return None
+    if not all(c.isalpha() or c.isdecimal() or c in NICKNAME_SYMBOLS for c in nickname):
+        return None
+    return nickname
+
 
 @app.route('/')
 def hello():
@@ -90,14 +123,16 @@ def login():
     if hashlib.pbkdf2_hmac('sha256', password=bytes(password, 'utf-8'), salt=user['salt'], iterations=1000) != user["password"]:
         return json_message("Wrong password!", 403)
 
-    expire = time() + 60*60*24
-    data = {
-        "username": username,
-        "expire": expire,      # kept for existing clients
-        "exp": int(expire),    # standard claim; PyJWT rejects expired tokens on decode
-    }
-    token = jwt.encode(data, JWT_SECRET, algorithm="HS256")
-    return {"username": username, "token": token}
+    return {"username": username, "token": issue_token(username)}
+
+
+@app.route('/guest', methods=["POST"])
+def guest():
+    nickname = read_nickname()
+    if nickname is None:
+        return json_message(BAD_NICKNAME, 400)
+    username = f"{nickname}{GUEST_TAG}{secrets.randbelow(10000):04d}"
+    return {"username": username, "token": issue_token(username, guest=True), "guest": True}
 
 
 @app.route('/register', methods=["POST"])
@@ -106,6 +141,8 @@ def register():
     if credentials is None:
         return json_message(BAD_CREDENTIALS, 400)
     request_data, username, password = credentials
+    if GUEST_TAG in username:
+        return json_message(f"username must not contain {GUEST_TAG}", 400)
     email = request_data.get("email")
     friends = request_data.get("friends")
 

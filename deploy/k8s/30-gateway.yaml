@@ -3,9 +3,9 @@
 # Needs Traefik with its CRDs on the cluster; the Cloudflare Tunnel hostname
 # points at Traefik's `web` entry point (plain HTTP, Cloudflare does TLS).
 #
-#   POST /login, /register  -> forwardauth   (no token)
-#   GET  /                  -> game          (no token, health)
-#   everything else         -> game          through forwardAuth
+#   POST /login, /register, /guest -> forwardauth   (no token)
+#   GET  /                         -> game          (no token, health)
+#   everything else                -> game          through forwardAuth
 #
 # A client-supplied identity header is removed on every route; on protected
 # routes forwardAuth then sets it from the token.
@@ -42,7 +42,7 @@ metadata:
 spec:
   entryPoints: [web]
   routes:
-    - match: Host(`avalon.blu3berry.com`) && Method(`POST`) && (Path(`/login`) || Path(`/register`))
+    - match: Host(`avalon.blu3berry.com`) && Method(`POST`) && (Path(`/login`) || Path(`/register`) || Path(`/guest`))
       kind: Rule
       priority: 100
       middlewares:
