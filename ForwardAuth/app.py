@@ -89,6 +89,13 @@ def hello():
     return "im running :)"
 
 
+@app.route('/privacy')
+@app.route('/adatvedelem')
+def privacy():
+    """Public privacy policy (Hungarian + English); Google Play links to it."""
+    return app.send_static_file('privacy.html')
+
+
 @app.route('/auth')
 def auth():
     header = request.headers.get("Authorization", "")

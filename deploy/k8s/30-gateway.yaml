@@ -49,6 +49,13 @@ spec:
         - name: strip-identity
       services:
         - { name: forwardauth, port: 5000 }
+    - match: Host(`avalon.blu3berry.com`) && Method(`GET`) && (Path(`/privacy`) || Path(`/adatvedelem`))
+      kind: Rule
+      priority: 95
+      middlewares:
+        - name: strip-identity
+      services:
+        - { name: forwardauth, port: 5000 }
     - match: Host(`avalon.blu3berry.com`) && Method(`GET`) && Path(`/`)
       kind: Rule
       priority: 90

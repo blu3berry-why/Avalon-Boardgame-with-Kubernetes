@@ -241,3 +241,15 @@ def test_guest_token_passes_auth_with_username_header(client):
 def test_expired_guest_token_is_401(client):
     expired = token({"username": "Ádám#0042", "guest": True, "expire": time() - 1, "exp": int(time()) - 1})
     assert client.get("/auth", headers=bearer(expired)).status_code == 401
+
+
+# --- privacy policy ------------------------------------------------------------
+
+@pytest.mark.parametrize("path", ["/privacy", "/adatvedelem"])
+def test_privacy_policy_is_public_html(client, path):
+    response = client.get(path)
+    assert response.status_code == 200
+    assert response.mimetype == "text/html"
+    page = response.get_data(as_text=True)
+    assert "Privacy policy" in page and "Adatvédelmi tájékoztató" in page
+    assert 'id="deletion"' in page  # Play's account-deletion link points here
