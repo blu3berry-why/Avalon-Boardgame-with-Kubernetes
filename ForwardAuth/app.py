@@ -19,7 +19,9 @@ JWT_SECRET = os.getenv("JWT_SECRET")
 if not JWT_SECRET:
     sys.exit("JWT_SECRET is not set: refusing to start without a token signing key.")
 
-app = Flask(__name__)
+# Explicit root_path: the tests load this file by path, so Flask cannot find
+# the static folder from the module name.
+app = Flask(__name__, root_path=os.path.dirname(os.path.abspath(__file__)))
 
 
 def get_database():
